@@ -102,6 +102,10 @@ class TicketsImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             $ticket->update($attributes);
             $this->updated++;
         } else {
+            if (blank($attributes['requester_unit'])) {
+                $this->invalid($rowNumber, 'Kolom unit_departemen (Unit / Departemen) wajib diisi.');
+            }
+
             Ticket::create($attributes);
             $this->created++;
         }
