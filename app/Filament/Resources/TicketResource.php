@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\TicketResource\Pages;
 use App\Filament\Resources\TicketResource\RelationManagers;
+use App\Filament\Support\TicketResponseDisplay;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketLayer;
@@ -15,20 +16,26 @@ use Filament\Forms;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Filament\Schemas;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 class TicketResource extends Resource
 {
+    private const OTHER_REQUESTER_UNIT = '__other__';
+
     protected static ?string $model = Ticket::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
@@ -114,22 +121,70 @@ class TicketResource extends Resource
     public static function form(Schema $schema): Schema
     {
         $isStaff = Auth::user()?->isStaff() ?? false;
+        $creating = $schema->getOperation() === 'create';
 
-        return $schema->columns(1)->schema($isStaff ? static::staffForm() : static::userForm());
+        return $schema->columns(1)->schema([
+            TicketResponseDisplay::summarySection(),
+            TicketResponseDisplay::timelineSection(),
+            ...($isStaff ? static::staffForm($creating) : static::userForm($creating)),
+        ]);
     }
 
-    protected static function userForm(): array
+    protected static function requesterUnitFields(bool $creating): array
+    {
+        if (! $creating) {
+            return [Forms\Components\TextInput::make('requester_unit')->label('Unit / Departemen')];
+        }
+
+        $units = config('tickets.requester_units');
+        $options = array_combine($units, $units) + [self::OTHER_REQUESTER_UNIT => 'Lain-lain'];
+
+        return [Schemas\Components\Group::make([
+            Forms\Components\Select::make('requester_unit')
+                ->label('Unit / Departemen')
+                ->placeholder('Pilih Unit / Departemen')
+                ->helperText('Jika unit tidak ada di daftar, pilih Lain-lain.')
+                ->options($options)
+                ->optionsLimit(count($options))
+                ->searchable()
+                ->live()
+                ->hidden(fn (Get $get): bool => $get('requester_unit') === self::OTHER_REQUESTER_UNIT)
+                ->dehydratedWhenHidden()
+                ->required()
+                ->validationMessages(['required' => 'Unit / Departemen wajib diisi.'])
+                ->dehydrateStateUsing(fn (?string $state, Get $get): ?string => $state === self::OTHER_REQUESTER_UNIT
+                    ? Str::trim((string) $get('requester_unit_custom'))
+                    : $state),
+            Forms\Components\TextInput::make('requester_unit_custom')
+                ->label('Unit / Departemen')
+                ->placeholder('Ketik nama unit atau departemen')
+                ->visible(fn (Get $get): bool => $get('requester_unit') === self::OTHER_REQUESTER_UNIT)
+                ->autofocus()
+                ->hintAction(Actions\Action::make('chooseRequesterUnit')
+                    ->label('Kembali ke daftar')
+                    ->link()
+                    ->action(fn (Set $set) => $set('requester_unit', null)))
+                ->required()
+                ->rules(['string'])
+                ->maxLength(255)
+                ->trim()
+                ->saved(false)
+                ->validationMessages(['required' => 'Unit / Departemen wajib diisi.']),
+        ])->columns(1)];
+    }
+
+    protected static function userForm(bool $creating): array
     {
         return [Schemas\Components\Section::make('Informasi Tiket')->columns(2)->schema([Forms\Components\Select::make('type')->label('Tipe')->options(fn () => TicketType::options())->required()->live(), Forms\Components\Select::make('category_id')->label('Kategori')->options(fn ($get) => TicketCategory::query()->where('is_active', true)->when($get('type'), fn ($q, $type) => $q->where('type', $type))->get()->mapWithKeys(fn ($cat) => [$cat->id => " { $cat->main_category}
  - { $cat->sub_category}
- "]))->required()->live(), Forms\Components\TextInput::make('title')->label('Judul')->required()->columnSpanFull(), Forms\Components\Textarea::make('description')->label('Deskripsi')->required()->columnSpanFull()->rows(3), ]), Schemas\Components\Section::make('Detail')->columns(2)->schema([Forms\Components\Select::make('location')->label('Lokasi')->options(['BSD' => 'BSD', 'Cilandak' => 'Cilandak', 'Remote' => 'Remote', 'Cloud' => 'Cloud'])->required(), Forms\Components\TextInput::make('requester_unit')->label('Unit / Departemen')->required(fn (string $operation): bool => $operation === 'create')->validationMessages(['required' => 'Unit / Departemen wajib diisi.']), Forms\Components\Placeholder::make('assignee_name')->label('Teknisi yang Menangani')->content(fn ($record) => $record?->assignee?->name)->visible(fn ($record) => filled($record?->assigned_to))->columnSpanFull()]), Schemas\Components\Section::make('Lampiran')->schema([Forms\Components\Placeholder::make('attachments_existing')->label('')->content(fn ($record) => new HtmlString(view('components.ticket-attachments', ['attachments' => $record?->attachments ?? collect()])->render()))->visible(fn ($operation, $record) => ($operation === 'edit' || $operation === 'view') && $record), Forms\Components\FileUpload::make('new_attachments')->label('Upload File')->disk('public')->directory('ticket-attachments')->multiple()->visible(fn ($operation) => $operation !== 'view')->columnSpanFull()]), ];
+ "]))->required()->live(), Forms\Components\TextInput::make('title')->label('Judul')->required()->columnSpanFull(), Forms\Components\Textarea::make('description')->label('Deskripsi')->required()->columnSpanFull()->rows(3), ]), Schemas\Components\Section::make('Detail')->columns(2)->schema([Forms\Components\Select::make('location')->label('Lokasi')->options(['BSD' => 'BSD', 'Cilandak' => 'Cilandak', 'Remote' => 'Remote', 'Cloud' => 'Cloud'])->required(), ...static::requesterUnitFields($creating)]), Schemas\Components\Section::make('Lampiran')->schema([Forms\Components\Placeholder::make('attachments_existing')->label('')->content(fn ($record) => new HtmlString(view('components.ticket-attachments', ['attachments' => $record?->attachments ?? collect()])->render()))->visible(fn ($operation, $record) => ($operation === 'edit' || $operation === 'view') && $record), Forms\Components\FileUpload::make('new_attachments')->label('Upload File')->disk('public')->directory('ticket-attachments')->multiple()->visible(fn ($operation) => $operation !== 'view')->columnSpanFull()]), ];
     }
 
-    protected static function staffForm(): array
+    protected static function staffForm(bool $creating): array
     {
         return [Schemas\Components\Section::make('Informasi Tiket')->columns(2)->schema([Forms\Components\TextInput::make('ticket_number')->label('Nomor Tiket')->disabled()->dehydrated(false)->visible(fn ($operation) => $operation === 'edit'), Forms\Components\Select::make('type')->label('Tipe')->options(fn () => TicketType::options())->required()->live(), Forms\Components\Select::make('category_id')->label('Kategori')->options(fn ($get) => TicketCategory::query()->where('is_active', true)->when($get('type'), fn ($q, $type) => $q->where('type', $type))->get()->mapWithKeys(fn ($cat) => [$cat->id => " { $cat->main_category}
  - { $cat->sub_category}
- "]))->required()->live()->afterStateUpdated(fn ($state, $set) => static::updateAssignedGroup($state, $set)), Forms\Components\TextInput::make('title')->label('Judul')->required()->columnSpanFull(), Forms\Components\Textarea::make('description')->label('Deskripsi')->required()->columnSpanFull()->rows(3), ]),         Schemas\Components\Section::make('Pemohon')->columns(2)->schema([Forms\Components\Select::make('requester_id')->label('Pemohon')->relationship('requester', 'name')->default(Auth::id())->disabled()->required(), Forms\Components\Select::make('location')->label('Lokasi')->options(['BSD' => 'BSD', 'Cilandak' => 'Cilandak', 'Remote' => 'Remote', 'Cloud' => 'Cloud'])->required(), Forms\Components\TextInput::make('requester_unit')->label('Unit / Departemen')->required(fn (string $operation): bool => $operation === 'create')->validationMessages(['required' => 'Unit / Departemen wajib diisi.'])]), Schemas\Components\Section::make('Prioritas & Penugasan')->columns(2)->schema([Forms\Components\Select::make('urgency')->label('Urgensi')->options(['Low' => 'Low', 'Medium' => 'Medium', 'High' => 'High', 'Critical' => 'Critical'])->required(), Forms\Components\Select::make('assigned_to')->label('Ditugaskan Ke')->options(fn ($record, $get) => static::getAssignableUsers(
+ "]))->required()->live()->afterStateUpdated(fn ($state, $set) => static::updateAssignedGroup($state, $set)), Forms\Components\TextInput::make('title')->label('Judul')->required()->columnSpanFull(), Forms\Components\Textarea::make('description')->label('Deskripsi')->required()->columnSpanFull()->rows(3), ]),         Schemas\Components\Section::make('Pemohon')->columns(2)->schema([Forms\Components\Select::make('requester_id')->label('Pemohon')->relationship('requester', 'name')->default(Auth::id())->disabled()->required(), Forms\Components\Select::make('location')->label('Lokasi')->options(['BSD' => 'BSD', 'Cilandak' => 'Cilandak', 'Remote' => 'Remote', 'Cloud' => 'Cloud'])->required(), ...static::requesterUnitFields($creating)]), Schemas\Components\Section::make('Prioritas & Penugasan')->columns(2)->schema([Forms\Components\Select::make('urgency')->label('Urgensi')->options(['Low' => 'Low', 'Medium' => 'Medium', 'High' => 'High', 'Critical' => 'Critical'])->required(), Forms\Components\Select::make('assigned_to')->label('Ditugaskan Ke')->options(fn ($record, $get) => static::getAssignableUsers(
             $record?->team_key ?? TicketLayer::query()->where('role_name', $get('assigned_group'))->value('team_key'),
             $record?->assigned_group ?? $get('assigned_group'),
         ))->searchable()->nullable()->live(), Forms\Components\Select::make('status')->label('Status')->options(['New' => 'New', 'Assigned' => 'Assigned', 'In Progress' => 'In Progress', 'Pending User' => 'Pending User', 'Pending Approval' => 'Pending Approval', 'Pending Vendor' => 'Pending Vendor', 'Pending Procurement' => 'Pending Procurement', 'Escalated' => 'Escalated', 'Solved' => 'Solved', 'Closed' => 'Closed', 'Reopened' => 'Reopened', 'Rejected/Out of Scope' => 'Rejected/Out of Scope'])->default('New')->required(), ]), Schemas\Components\Section::make('SLA')->columns(2)->schema([Forms\Components\DateTimePicker::make('first_response_at')->label('Respon Pertama'), Forms\Components\DateTimePicker::make('sla_deadline')->label('Deadline SLA'), Forms\Components\Toggle::make('sla_achieved')->label('SLA Tercapai')]), Schemas\Components\Section::make('Approval')->columns(2)->visible(fn () => false)->schema([Forms\Components\Placeholder::make('progres_persetujuan')->label('Progres Persetujuan')->columnSpanFull()->visible(fn ($operation, $record) => $operation === 'view' && $record && $record->needs_approval)->content(fn ($record) => new HtmlString(view('components.approval-progress', ['approvals' => $record->ticketApprovals])->render()))]), Schemas\Components\Section::make('Penyelesaian')->columns(2)->schema([Forms\Components\DateTimePicker::make('solved_at')->label('Selesai Pada'), Forms\Components\DateTimePicker::make('closed_at')->label('Ditutup Pada'), Forms\Components\Textarea::make('resolution_note')->label('Catatan Solusi')->rows(3), Forms\Components\Textarea::make('closure_note')->label('Catatan Penutupan')->rows(3)]), Schemas\Components\Section::make('Lampiran')->schema([Forms\Components\Placeholder::make('attachments_existing')->label('')->content(fn ($record) => new HtmlString(view('components.ticket-attachments', ['attachments' => $record?->attachments ?? collect()])->render()))->visible(fn ($operation, $record) => ($operation === 'edit' || $operation === 'view') && $record), Forms\Components\FileUpload::make('new_attachments')->label('Tambah File')->disk('public')->directory('ticket-attachments')->multiple()->visible(fn ($operation) => $operation !== 'view')]), Schemas\Components\Section::make('Lainnya')->columns(2)->schema([DatePicker::make('due_date')->label('Tenggat Waktu'), Forms\Components\TextInput::make('cost_center')->label('Cost Center'), Forms\Components\TextInput::make('vendor_name')->label('Vendor'), Forms\Components\TextInput::make('device_asset')->label('Perangkat / Aset'), Forms\Components\TextInput::make('application_service')->label('Aplikasi / Layanan')]), ];
@@ -155,11 +210,11 @@ class TicketResource extends Resource
     {
         $isStaff = Auth::user()?->isStaff() ?? false;
 
-        return $table->poll('30s')->columns([Tables\Columns\TextColumn::make('ticket_number')->searchable()->sortable()->html()->formatStateUsing(fn ($record) => $record?->isOutsideWorkingHours() ? $record->ticket_number.' <span class="text-xs font-medium text-warning-600 bg-warning-100 rounded px-1 py-0.5">Out of Hours</span>' : $record->ticket_number), Tables\Columns\TextColumn::make('type')->badge()->color(fn ($state) => TicketType::colorFor($state))->searchable(), Tables\Columns\TextColumn::make('title')->searchable()->limit(40), Tables\Columns\TextColumn::make('category.main_category')->searchable(), Tables\Columns\TextColumn::make('assignee.name')->label('Teknisi')->placeholder('Belum ditugaskan')->visible(! $isStaff), Tables\Columns\TextColumn::make('priority')->state(fn (Ticket $record): ?string => $record->urgency ? Ticket::calculatePriority($record->impact ?? 'Medium', $record->urgency) : null)->placeholder('-')->badge()->color(fn ($state) => match ($state) {
+        return $table->poll('30s')->columns([Tables\Columns\TextColumn::make('ticket_number')->searchable()->sortable()->html()->formatStateUsing(fn ($record) => $record?->isOutsideWorkingHours() ? $record->ticket_number.' <span class="text-xs font-medium text-warning-600 bg-warning-100 rounded px-1 py-0.5">Out of Hours</span>' : $record->ticket_number), Tables\Columns\TextColumn::make('type')->badge()->color(fn ($state) => TicketType::colorFor($state))->searchable(), Tables\Columns\TextColumn::make('title')->searchable()->limit(40), Tables\Columns\TextColumn::make('category.main_category')->searchable(), TicketResponseDisplay::techniciansColumn()->visible(! $isStaff), Tables\Columns\TextColumn::make('priority')->state(fn (Ticket $record): ?string => $record->urgency ? Ticket::calculatePriority($record->impact ?? 'Medium', $record->urgency) : null)->placeholder('-')->badge()->color(fn ($state) => match ($state) {
             'Critical' => 'danger', 'High' => 'warning', 'Medium' => 'info', 'Low' => 'gray', default => 'gray',
         })->visible($isStaff), Tables\Columns\TextColumn::make('status')->badge()->color(fn ($state) => match ($state) {
             'New' => 'info', 'Assigned' => 'primary', 'In Progress' => 'warning', 'Pending User', 'Pending Vendor', 'Pending Procurement' => 'gray', 'Pending Approval' => 'warning', 'Escalated' => 'danger', 'Solved' => 'success', 'Closed' => 'success', 'Reopened' => 'warning', 'Rejected/Out of Scope' => 'danger', default => 'gray',
-        }), Tables\Columns\TextColumn::make('outside_working_hours')->label('Jam Kerja')->badge()->state(fn ($record) => $record?->isOutsideWorkingHours() ? 'Di Luar Jam Kerja' : '')->color(fn ($state) => $state === 'Di Luar Jam Kerja' ? 'warning' : '')->formatStateUsing(fn ($state) => $state)->visible(fn ($record) => $record ? $record->isOutsideWorkingHours() : false), Tables\Columns\TextColumn::make('helpers_summon')->label('Summon')->badge()->state(fn ($record) => $record?->helpers?->pluck('name')->toArray() ?? [])->color('info')->visible(fn ($record) => $record?->helpers?->isNotEmpty() ?? false), Tables\Columns\TextColumn::make('created_at')->dateTime('d/m/Y H:i')->sortable(), Tables\Columns\TextColumn::make('sla_deadline')->label('SLA Deadline')->dateTime('d/m/Y H:i')->sortable()->visible($isStaff), Tables\Columns\TextColumn::make('sla_status')->label('SLA')->badge()->state(fn ($record) => $record->slastatus())->color(fn ($state) => match ($state) {
+        }), Tables\Columns\TextColumn::make('outside_working_hours')->label('Jam Kerja')->badge()->state(fn ($record) => $record?->isOutsideWorkingHours() ? 'Di Luar Jam Kerja' : '')->color(fn ($state) => $state === 'Di Luar Jam Kerja' ? 'warning' : '')->formatStateUsing(fn ($state) => $state)->visible(fn ($record) => $record ? $record->isOutsideWorkingHours() : false), Tables\Columns\TextColumn::make('helpers_summon')->label('Summon')->badge()->state(fn ($record) => $record?->helpers?->pluck('name')->toArray() ?? [])->color('info')->visible(fn ($record) => $record?->helpers?->isNotEmpty() ?? false), Tables\Columns\TextColumn::make('created_at')->dateTime('d/m/Y H:i')->sortable(), TicketResponseDisplay::followUpColumn(), Tables\Columns\TextColumn::make('sla_deadline')->label('SLA Deadline')->dateTime('d/m/Y H:i')->sortable()->visible($isStaff), Tables\Columns\TextColumn::make('sla_status')->label('SLA')->badge()->state(fn ($record) => $record->slastatus())->color(fn ($state) => match ($state) {
             'overdue' => 'danger', 'warning' => 'warning', 'on_track' => 'success', 'achieved' => 'success', default => 'gray',
         })->formatStateUsing(fn ($state) => match ($state) {
             'overdue' => 'Overdue', 'warning' => 'Due Soon', 'on_track' => 'On Track', 'achieved' => 'Achieved', default => '-',
@@ -174,18 +229,17 @@ class TicketResource extends Resource
         $isOwner = fn ($record) => $record && $record->requester_id === Auth::id();
         $actions = [
             Actions\Action::make('comments')
-                ->label('Komentar')
+                ->label('Chat')
                 ->icon('heroicon-o-chat-bubble-left-ellipsis')
                 ->color('gray')
-                ->modalHeading(fn ($record) => 'Komentar - '.$record->ticket_number)
+                ->modalHeading(fn ($record) => 'Chat - '.$record->ticket_number)
                 ->modalWidth('2xl')
+                ->formWrapper(false)
                 ->modalSubmitAction(false)
                 ->modalCancelActionLabel('Tutup')
-                ->modalContent(fn ($record) => new HtmlString(
-                    view('filament.resources.ticket-resource.comments-modal', [
-                        'ticket' => $record->load('comments.user'),
-                        'isStaff' => $isStaff,
-                    ])->render()
+                ->modalContent(fn (Ticket $record): View => view(
+                    'filament.resources.ticket-resource.comments-modal',
+                    ['ticket' => $record],
                 )),
         ];
         if (! $isStaff) {
@@ -395,7 +449,7 @@ class TicketResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery()->with(['category', 'ticketApprovals.approver', 'assignee', 'requester', 'attachments', 'helpers']);
+        $query = parent::getEloquentQuery()->with(['category', 'ticketApprovals.approver', 'assignee', 'requester', 'attachments', 'helpers', 'publicHandlingActivities']);
         $user = Auth::user();
         if (! $user) {
             return $query;

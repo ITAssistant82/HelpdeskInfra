@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Notifications\InfrastructureTicketEmail;
 use App\Notifications\TicketNotification;
+use App\Services\TicketFollowUpHistory;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,6 +41,8 @@ class Ticket extends Model
         return [
             'sla_deadline' => 'datetime',
             'first_response_at' => 'datetime',
+            'first_assigned_at' => 'datetime',
+            'first_public_reply_at' => 'datetime',
             'solved_at' => 'datetime',
             'closed_at' => 'datetime',
             'approved_at' => 'datetime',
@@ -83,6 +86,15 @@ class Ticket extends Model
     public function activities(): HasMany
     {
         return $this->hasMany(TicketActivity::class);
+    }
+
+    public function publicHandlingActivities(): HasMany
+    {
+        return $this->activities()
+            ->select(['id', 'ticket_id', 'action', 'old_values', 'new_values', 'created_at'])
+            ->whereIn('action', TicketFollowUpHistory::ACTIVITY_ACTIONS)
+            ->orderBy('created_at')
+            ->orderBy('id');
     }
 
     public function attachments(): HasMany

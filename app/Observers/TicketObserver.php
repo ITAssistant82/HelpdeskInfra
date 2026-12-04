@@ -7,12 +7,15 @@ use App\Models\TicketActivity;
 use App\Models\TicketLayer;
 use App\Models\TicketCategory;
 use App\Models\User;
+use App\Services\TicketResponseTracker;
 use Illuminate\Support\Facades\Auth;
 
 class TicketObserver
 {
     public function created(Ticket $ticket): void
     {
+        TicketResponseTracker::recordAssignment($ticket);
+
         TicketActivity::create([
             'ticket_id' => $ticket->id,
             'user_id' => Auth::id() ?? $ticket->requester_id,
@@ -24,6 +27,10 @@ class TicketObserver
 
     public function updated(Ticket $ticket): void
     {
+        if ($ticket->isDirty('assigned_to') && $ticket->assigned_to) {
+            TicketResponseTracker::recordAssignment($ticket);
+        }
+
         $changed = $ticket->getDirty();
         $original = $ticket->getOriginal();
         $descriptions = [];
