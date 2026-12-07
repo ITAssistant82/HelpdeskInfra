@@ -9,6 +9,7 @@ bootstrap/cache
 docker-compose.yml
 Dockerfile
 *.md
+!resources/manual-guides/**/*.md
 .gitattributes
 composer.phar
 webpack.mix.js

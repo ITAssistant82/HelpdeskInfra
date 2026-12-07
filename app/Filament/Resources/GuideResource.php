@@ -4,9 +4,14 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\GuideResource\Pages;
 use App\Models\Guide;
+use App\Rules\FormTemplateUpload;
+use App\Support\FormTemplates\FormTemplateData;
+use App\Support\FormTemplates\FormTemplateFiles;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Columns\Layout\View as LayoutView;
@@ -20,13 +25,19 @@ class GuideResource extends Resource
 {
     protected static ?string $model = Guide::class;
 
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-book-open';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-arrow-down';
 
-    protected static ?string $navigationLabel = 'Panduan';
+    protected static ?string $navigationLabel = 'Template Form';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Ticketing';
+    protected static string|\UnitEnum|null $navigationGroup = 'Panduan';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?string $navigationParentItem = 'Manual Guide';
+
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $modelLabel = 'Template Form';
+
+    protected static ?string $pluralModelLabel = 'Template Form';
 
     protected static ?string $recordTitleAttribute = 'title';
 
@@ -34,7 +45,7 @@ class GuideResource extends Resource
     {
         $user = Auth::user();
 
-        return $user && ($user->isStaff() || $user->hasRole('user'));
+        return $user && $user->is_active && ($user->isStaff() || $user->hasRole('user'));
     }
 
     public static function canViewAny(): bool
@@ -91,13 +102,87 @@ class GuideResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->columns(2)->schema([Forms\Components\TextInput::make('title')->required(), Forms\Components\Select::make('category')->options(['Incident' => 'Incident', 'Service Request' => 'Service Request', 'Hardware' => 'Hardware', 'Software' => 'Software', 'Network' => 'Network', 'Account' => 'Account', 'General' => 'General'])->nullable(), Forms\Components\RichEditor::make('content')->required()->columnSpanFull(), Forms\Components\FileUpload::make('attachments')->multiple()->storeFileNamesIn('attachment_names')->directory('guides')->maxSize(20480)->columnSpanFull(), Forms\Components\TextInput::make('order')->numeric()->default(0), Forms\Components\Toggle::make('is_active')->default(true)]);
+        return $schema->columns(2)->schema([
+            Section::make('Informasi Form')
+                ->description('Gunakan satu item untuk satu form. Tambahkan beberapa format file bila diperlukan.')
+                ->columns(2)
+                ->columnSpanFull()
+                ->schema([
+                    Forms\Components\TextInput::make('title')
+                        ->label('Nama Form')
+                        ->placeholder('Contoh: Form Peminjaman Perangkat')
+                        ->required()
+                        ->maxLength(255),
+                    Forms\Components\Select::make('category')
+                        ->label('Kategori')
+                        ->options(static::categories())
+                        ->placeholder('Pilih kategori')
+                        ->nullable(),
+                    Forms\Components\RichEditor::make('content')
+                        ->label('Keterangan & Petunjuk Pengisian')
+                        ->helperText('Jelaskan kegunaan form, bagian yang perlu diisi, dan ke mana form dikirim setelah lengkap.')
+                        ->nullable()
+                        ->columnSpanFull(),
+                ]),
+            Section::make('File Unduhan')
+                ->description('Unggah dokumen kosong yang siap diisi pengguna.')
+                ->columnSpanFull()
+                ->schema([
+                    Forms\Components\FileUpload::make('attachments')
+                        ->label('File Template')
+                        ->multiple()
+                        ->disk('local')
+                        ->directory('form-templates')
+                        ->visibility('private')
+                        ->acceptedFileTypes(FormTemplateUpload::MIME_TYPES)
+                        ->storeFileNamesIn('attachment_names')
+                        ->fetchFileInformation(false)
+                        ->previewable(false)
+                        ->preventFilePathTampering(allowFilePathUsing: function (string $file, ?Guide $record): bool {
+                            return $record && in_array($file, FormTemplateData::forForm($record->attributesToArray())['attachments'], true);
+                        })
+                        ->getUploadedFileUsing(function (string $file, string|array|null $storedFileNames, ?Guide $record): array {
+                            $info = $record ? collect(app(FormTemplateFiles::class)->filesFor(Auth::user(), $record))->firstWhere('path', $file) : null;
+
+                            return [
+                                'name' => (is_array($storedFileNames) ? ($storedFileNames[$file] ?? null) : $storedFileNames) ?? basename($file),
+                                'size' => $info['size'] ?? 0,
+                                'type' => null,
+                                'url' => $info['url'] ?? null,
+                            ];
+                        })
+                        ->maxSize(12288)
+                        ->required(fn (Get $get): bool => (bool) $get('is_active'))
+                        ->helperText('PDF, Word (.docx), atau Excel (.xlsx), maksimal 12 MB per file. Nama asli file ditampilkan saat diunduh.'),
+                ]),
+            Forms\Components\TextInput::make('order')
+                ->label('Urutan Tampil')
+                ->numeric()
+                ->default(0),
+            Forms\Components\Toggle::make('is_active')
+                ->label('Aktif')
+                ->helperText('Form aktif dapat dilihat pengguna. Nonaktifkan untuk menyimpan draf.')
+                ->live()
+                ->default(true),
+        ]);
+    }
+
+    public static function categories(): array
+    {
+        return [
+            'Service Request' => 'Permintaan Layanan',
+            'Hardware' => 'Perangkat & Aset',
+            'Software' => 'Aplikasi & Lisensi',
+            'Network' => 'Jaringan',
+            'Account' => 'Akun & Akses',
+            'Incident' => 'Pelaporan Kendala',
+            'General' => 'Umum',
+        ];
     }
 
     public static function table(Table $table): Table
     {
         $isStaff = Auth::user()?->isStaff() ?? false;
-        $categories = ['Incident', 'Service Request', 'Hardware', 'Software', 'Network', 'Account', 'General'];
 
         return $table
             ->contentGrid(['md' => 2, 'lg' => 3])
@@ -112,17 +197,18 @@ class GuideResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('category')
                     ->label('Kategori')
-                    ->options(array_combine($categories, $categories))
+                    ->options(static::categories())
                     ->placeholder('Semua Kategori'),
             ])
             ->actions([
                 Actions\Action::make('view')
-                    ->label('Baca')
+                    ->label('Lihat Form')
+                    ->icon('heroicon-o-eye')
                     ->button()
                     ->size('sm')
                     ->color('primary')
                     ->url(fn (Guide $record): string => static::getUrl('view', ['record' => $record])),
-                Actions\EditAction::make()->button()->size('sm')->visible($isStaff),
+                Actions\EditAction::make()->label('Ubah')->button()->size('sm')->visible($isStaff),
             ])
             ->bulkActions([
                 Actions\BulkActionGroup::make([

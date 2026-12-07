@@ -1,31 +1,31 @@
-@php
+﻿@php
     $record = $getRecord();
     $url = \App\Filament\Resources\GuideResource::getUrl('view', ['record' => $record]);
+    $files = app(\App\Support\FormTemplates\FormTemplateFiles::class)->filesFor(auth()->user(), $record);
+    $categories = \App\Filament\Resources\GuideResource::categories();
 @endphp
 
-<a href="{{ $url }}" class="block h-full group">
-    <div class="flex flex-col h-full rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 ease-out">
-        @if($record->category)
-            <span class="inline-flex self-start px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide mb-4
-                {{ $record->category === 'Incident' ? 'bg-red-100 text-red-700' : '' }}
-                {{ $record->category === 'Service Request' ? 'bg-blue-100 text-blue-700' : '' }}
-                {{ $record->category === 'Hardware' ? 'bg-purple-100 text-purple-700' : '' }}
-                {{ $record->category === 'Software' ? 'bg-green-100 text-green-700' : '' }}
-                {{ $record->category === 'Network' ? 'bg-yellow-100 text-yellow-700' : '' }}
-                {{ $record->category === 'Account' ? 'bg-cyan-100 text-cyan-700' : '' }}
-                {{ $record->category === 'General' ? 'bg-gray-100 text-gray-700' : '' }}">
-                {{ $record->category }}
-            </span>
-        @endif
+@include('filament.resources.guide-resource.components.template-form-styles')
 
-        <h3 class="text-lg font-bold text-gray-900 dark:text-white leading-snug mb-4 line-clamp-2 flex-1">
-            {{ $record->title }}
-        </h3>
-
-        <div class="pt-4 border-t border-gray-100 dark:border-gray-700/60 flex items-center justify-end">
-            <span class="text-xs font-semibold text-primary-600 dark:text-primary-400">
-                Baca
-            </span>
-        </div>
+<article class="ft-card">
+    <div class="ft-card-top">
+        <span class="ft-card-icon"><x-filament::icon icon="heroicon-o-document-arrow-down" /></span>
+        @if ($record->category)<span class="ft-category">{{ $categories[$record->category] ?? $record->category }}</span>@endif
+        @if (! $record->is_active)<span class="ft-draft">Nonaktif</span>@endif
     </div>
-</a>
+    <h3 class="ft-card-title"><a href="{{ $url }}">{{ $record->title }}</a></h3>
+    <p class="ft-card-description">{{ \Illuminate\Support\Str::limit(html_entity_decode($record->excerpt, ENT_QUOTES, 'UTF-8'), 145) ?: 'Unduh file dan lengkapi sesuai kebutuhan Anda.' }}</p>
+    <div class="ft-file-links">
+        @forelse ($files as $file)
+            <a href="{{ $file['url'] }}" class="ft-file-link" download aria-label="Unduh {{ $file['filename'] }}">
+                <span class="ft-format ft-format-{{ $file['extension'] }}">{{ strtoupper($file['extension']) }}</span>
+                <span class="ft-file-copy"><span class="ft-file-name" title="{{ $file['filename'] }}">{{ $file['filename'] }}</span><span class="ft-file-size">{{ $file['size_label'] }}</span></span>
+                <x-filament::icon icon="heroicon-o-arrow-down-tray" />
+            </a>
+        @empty
+            <p class="ft-empty"><x-filament::icon icon="heroicon-o-information-circle" /> File belum tersedia.</p>
+        @endforelse
+    </div>
+    <div class="ft-card-meta"><span>{{ count($files) }} file unduhan</span>@if ($record->updated_at)<span>Diperbarui {{ $record->updated_at->copy()->locale('id')->translatedFormat('d M Y') }}</span>@endif</div>
+</article>
+

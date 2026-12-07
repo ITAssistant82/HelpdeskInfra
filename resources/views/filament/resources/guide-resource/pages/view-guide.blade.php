@@ -1,90 +1,39 @@
-@php
+﻿@php
     $record = $this->record;
+    $files = app(\App\Support\FormTemplates\FormTemplateFiles::class)->filesFor(auth()->user(), $record);
+    $categories = \App\Filament\Resources\GuideResource::categories();
 @endphp
 
-<x-filament::page>
-    <div class="max-w-4xl mx-auto">
-        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm ring-1 ring-gray-950/5 dark:ring-white/10 overflow-hidden">
-            <div class="p-6 sm:p-10">
-                <div class="flex flex-wrap items-center gap-3 mb-6">
-                    @if($record->category)
-                        <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide
-                            {{ $record->category === 'Incident' ? 'bg-red-100 text-red-700' : '' }}
-                            {{ $record->category === 'Service Request' ? 'bg-blue-100 text-blue-700' : '' }}
-                            {{ $record->category === 'Hardware' ? 'bg-purple-100 text-purple-700' : '' }}
-                            {{ $record->category === 'Software' ? 'bg-green-100 text-green-700' : '' }}
-                            {{ $record->category === 'Network' ? 'bg-yellow-100 text-yellow-700' : '' }}
-                            {{ $record->category === 'Account' ? 'bg-cyan-100 text-cyan-700' : '' }}
-                            {{ $record->category === 'General' ? 'bg-gray-100 text-gray-700' : '' }}">
-                            {{ $record->category }}
-                        </span>
-                    @endif
-                </div>
+<x-filament-panels::page>
+    @include('filament.resources.guide-resource.components.template-form-styles')
+    <div class="ft-detail">
+        <section class="ft-overview">
+            <div class="ft-overview-top"><span class="ft-category">{{ ($categories[$record->category] ?? $record->category) ?: 'Template Form' }}</span>@if (! $record->is_active)<span class="ft-draft">Nonaktif</span>@endif</div>
+            <h2>Keterangan & Petunjuk Pengisian</h2>
+            @if ($record->content)
+                <div class="ft-instructions">{!! \Illuminate\Support\Str::sanitizeHtml($record->content) !!}</div>
+            @else
+                <p class="ft-instructions">Unduh file yang dibutuhkan, lalu lengkapi sesuai keperluan Anda.</p>
+            @endif
+            @if ($record->updated_at)<p class="ft-updated">Diperbarui {{ $record->updated_at->copy()->locale('id')->translatedFormat('d F Y') }}</p>@endif
+        </section>
 
-                <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white leading-tight mb-8">
-                    {{ $record->title }}
-                </h1>
-
-                @if($record->content)
-                    <div class="prose prose-sm sm:prose dark:prose-invert max-w-none">
-                        {!! $record->content !!}
+        <section id="file-unduhan" class="ft-download-panel">
+            <header><span class="ft-card-icon"><x-filament::icon icon="heroicon-o-document-arrow-down" /></span><div><h2>File yang Dapat Diunduh</h2><p>Pilih format yang Anda butuhkan. Word dan Excel dapat diisi setelah diunduh.</p></div></header>
+            <div class="ft-download-list">
+                @forelse ($files as $file)
+                    <div class="ft-download-row">
+                        <span class="ft-format ft-format-{{ $file['extension'] }}">{{ strtoupper($file['extension']) }}</span>
+                        <div class="ft-download-copy"><h3>{{ $file['filename'] }}</h3><p>{{ $file['size_label'] }} · {{ match ($file['extension']) { 'docx' => 'Dokumen Word', 'xlsx' => 'Dokumen Excel', 'pdf' => 'Dokumen PDF', default => 'Lampiran form' } }}</p></div>
+                        <a href="{{ $file['url'] }}" class="ft-download-button" download aria-label="Unduh {{ $file['filename'] }}"><x-filament::icon icon="heroicon-o-arrow-down-tray" /> Unduh</a>
                     </div>
-                @endif
-
-                @if($record->attachments)
-                    <div class="mt-10 pt-8 border-t border-gray-200 dark:border-gray-700">
-                        @foreach($record->attachments as $attachment)
-                            @php
-                                $filePath = is_string($attachment) ? $attachment : ($attachment['path'] ?? '');
-                                $fileName = basename($filePath);
-                                $fileUrl = Storage::disk('public')->url($filePath);
-                                $isPdf = str_ends_with(strtolower($filePath), '.pdf');
-                                $isImage = preg_match('/\.(jpg|jpeg|png|gif|webp|svg)$/i', $filePath);
-                            @endphp
-
-                            @if($isPdf)
-                                <div class="mb-6 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                                    <div class="flex items-center justify-end gap-2 px-4 py-2 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                                        <a href="{{ $fileUrl }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-500">
-                                            &#128065;&#65039; Pratinjau
-                                        </a>
-                                        <a href="{{ $fileUrl }}" download class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-500">
-                                            &#11015;&#65039; Unduh
-                                        </a>
-                                        {{-- <button onclick="window.open('{{ $fileUrl }}', '_blank')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-500" btnprimary>
-                                            &#11015;&#65039; Unduh
-                                        </button> --}}
-                                    </div>
-                                    <div style="height: 500px; background: #f3f4f6;">
-                                        <embed src="{{ $fileUrl }}#toolbar=0&navpanes=0" type="application/pdf" style="width:100%;height:100%;border:none;">
-                                    </div>
-                                </div>
-                            @elseif($isImage)
-                                <div class="mb-6 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                                    <div class="flex justify-end px-4 py-2 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                                        <a href="{{ $fileUrl }}" download class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-500">
-                                            &#11015;&#65039; Unduh
-                                        </a>
-                                    </div>
-                                    <div class="p-4 bg-gray-50 dark:bg-gray-900/50 text-center">
-                                        <img src="{{ $fileUrl }}" alt="{{ $fileName }}" class="max-w-full max-h-96 mx-auto rounded">
-                                    </div>
-                                </div>
-                            @else
-                                <a href="{{ $fileUrl }}" download class="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-500 transition-all mb-2">
-                                    &#11015;&#65039; Unduh
-                                </a>
-                            @endif
-                        @endforeach
-                    </div>
-                @endif
+                @empty
+                    <p class="ft-empty"><x-filament::icon icon="heroicon-o-information-circle" /> File form belum tersedia. Hubungi pengelola untuk mendapatkan file yang Anda butuhkan.</p>
+                @endforelse
             </div>
-        </div>
+        </section>
 
-        <div class="mt-6 text-center">
-            <a href="{{ \App\Filament\Resources\GuideResource::getUrl('index') }}" class="inline-flex px-5 py-2 rounded-lg text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-all">
-                Kembali ke List
-            </a>
-        </div>
+        <a href="{{ \App\Filament\Resources\GuideResource::getUrl('index') }}" class="ft-back"><x-filament::icon icon="heroicon-o-arrow-left" /> Kembali ke Template Form</a>
     </div>
-</x-filament::page>
+</x-filament-panels::page>
+

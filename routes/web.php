@@ -3,6 +3,8 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AssetBarcodeController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ManualGuideImageController;
+use App\Http\Controllers\FormTemplateDownloadController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +18,16 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 
 // Public Route - Scan Barcode (tidak perlu login)
 Route::get('/scan/{asset}', [AssetBarcodeController::class, 'scanView'])->name('asset.scan');
+
+Route::get('/manual-guides/{slug}/images/{filename}', ManualGuideImageController::class)
+    ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+    ->where('filename', '[a-zA-Z0-9][a-zA-Z0-9._-]*\.(?i:png|jpe?g|gif|webp)')
+    ->name('manual-guides.image');
+
+Route::get('/form-templates/{guide}/files/{index}', FormTemplateDownloadController::class)
+    ->where('guide', '[1-9][0-9]*')
+    ->where('index', '0|[1-9][0-9]{0,5}')
+    ->name('form-templates.download');
 
 // Serve uploaded files (storage)
 // Microsoft SSO Login

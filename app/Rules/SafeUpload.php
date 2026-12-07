@@ -11,12 +11,13 @@ class SafeUpload implements ValidationRule
 {
     public const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png'];
 
-    public function __construct(private bool $allowImport = false) {}
+    public function __construct(private bool $allowImport = false, private bool $allowFormTemplates = false) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof UploadedFile || ! $value->isValid()) {
             $fail('File upload tidak valid.');
+
             return;
         }
 
@@ -24,6 +25,7 @@ class SafeUpload implements ValidationRule
         // Reject dangerous suffixes even inside double extensions (shell.php.jpg).
         if (preg_match('/(?:^|\.)(?:php\d*|phtml|phar|shtml|htaccess)(?:\.|$)/i', $name)) {
             $fail('Ekstensi file tersebut tidak diizinkan.');
+
             return;
         }
 
@@ -47,8 +49,16 @@ class SafeUpload implements ValidationRule
             }
         }
 
-        $fail($this->allowImport
-            ? 'Hanya foto JPG, JPEG, PNG atau file impor Excel/CSV yang valid yang diizinkan.'
-            : 'Hanya foto JPG, JPEG, atau PNG yang valid yang diizinkan.');
+        if ($this->allowFormTemplates && in_array($extension, FormTemplateUpload::EXTENSIONS, true)) {
+            (new FormTemplateUpload)->validate($attribute, $value, $fail);
+
+            return;
+        }
+
+        $fail(match (true) {
+            $this->allowFormTemplates => 'Hanya foto, file impor Excel/CSV, atau template PDF, DOCX, XLSX yang valid yang diizinkan.',
+            $this->allowImport => 'Hanya foto JPG, JPEG, PNG atau file impor Excel/CSV yang valid yang diizinkan.',
+            default => 'Hanya foto JPG, JPEG, atau PNG yang valid yang diizinkan.',
+        });
     }
 }

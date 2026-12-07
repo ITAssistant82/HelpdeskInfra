@@ -42,6 +42,7 @@ class AdminPanelProvider extends PanelProvider
                 'Asset Switch',
                 'Asset Access Point',
                 'Ticketing',
+                'Panduan',
                 'Renewal',
                 'Settings',
             ])
