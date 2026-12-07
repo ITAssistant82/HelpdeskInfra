@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Notifications\InfrastructureTicketEmail;
 use App\Notifications\TicketNotification;
 use App\Services\TicketFollowUpHistory;
+use App\Support\Tickets\TicketCategorySelection;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -369,10 +370,21 @@ class Ticket extends Model
     protected static function booted(): void
     {
         static::saving(function (Ticket $ticket) {
-            if ($ticket->isDirty('type') && ! TicketType::isAvailableToCurrentUser((string) $ticket->type)) {
-                throw ValidationException::withMessages([
-                    'type' => 'Tipe tiket ini tidak tersedia untuk akun Anda.',
-                ]);
+            if (! $ticket->exists || $ticket->isDirty(['type', 'category_id'])) {
+                $category = $ticket->category_id ? TicketCategory::withTrashed()->find($ticket->category_id) : null;
+
+                if ($category !== null && ! TicketCategorySelection::isAvailable($category)) {
+                    throw ValidationException::withMessages([
+                        'category_id' => 'Kategori tiket ini tidak tersedia untuk akun Anda.',
+                    ]);
+                }
+
+                if (($category === null || $category->type !== $ticket->type)
+                    && ! TicketType::isAvailableToCurrentUser((string) $ticket->type)) {
+                    throw ValidationException::withMessages([
+                        'type' => 'Tipe tiket ini tidak tersedia untuk akun Anda.',
+                    ]);
+                }
             }
 
             if ($ticket->urgency) {

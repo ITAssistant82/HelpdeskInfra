@@ -5,6 +5,8 @@ namespace App\Filament\Resources\TicketResource\Pages;
 use App\Filament\Resources\TicketResource;
 use App\Models\TicketCategory;
 use App\Models\TicketLayer;
+use App\Support\Tickets\TicketCategorySelection;
+use App\Support\Tickets\TicketTitle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Storage;
@@ -17,6 +19,9 @@ class CreateTicket extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        $data = TicketCategorySelection::apply($data);
+        $data = TicketTitle::prepare($data);
+
         $data['requester_id'] = auth()->id();
         $data['status'] = 'New';
         $data['impact'] ??= 'Medium';

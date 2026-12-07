@@ -24,16 +24,12 @@ roles: ["user"]
 
 1. Buka **Ticketing → Tickets**.
 2. Klik **New ticket** pada daftar untuk membuka formulir pembuatan tiket.
-3. Pilih **Tipe** yang sesuai dengan layanan yang Anda butuhkan.
-4. Pilih **Kategori** yang paling mendekati masalah atau permintaan Anda.
-5. Isi **Judul** dengan ringkasan yang jelas, misalnya “Tidak dapat tersambung ke Wi-Fi di ruang rapat”.
-6. Isi **Deskripsi** dengan kondisi masalah, waktu kejadian, dan upaya yang sudah Anda lakukan.
-
-![Form Informasi Tiket untuk mengajukan permintaan](01-create-ticket.png)
+3. Pilih **Kategori** yang paling mendekati masalah atau permintaan Anda.
+4. Isi **Deskripsi** dengan kondisi masalah, waktu kejadian, dan upaya yang sudah Anda lakukan. Judul tiket dibuat otomatis dari deskripsi tersebut.
 
 **Hasil:** Bagian **Informasi Tiket** terisi dan siap dilengkapi dengan lokasi serta lampiran.
 
-> **Tips:** Pilihan kategori mengikuti **Tipe** yang dipilih. Bila kategori yang sesuai tidak tersedia, hubungi tim IT untuk menentukan pilihan yang tepat.
+> **Tips:** Gunakan pencarian pada pilihan **Kategori** untuk menemukan kategori yang sesuai. Bila kategori yang Anda butuhkan tidak tersedia, hubungi tim IT.
 
 ## Lengkapi lokasi, unit, dan lampiran
 

@@ -40,19 +40,9 @@
             }],
             'create-ticket': [
                 {
-                    target: () => field('Tipe'),
-                    title: 'Pilih tipe tiket',
-                    description: 'Pilih Incident untuk gangguan, atau Service Request untuk permintaan layanan.',
-                },
-                {
                     target: () => field('Kategori'),
                     title: 'Pilih kategori',
                     description: 'Pilih kategori yang paling sesuai agar tiket diteruskan ke tim IT yang tepat.',
-                },
-                {
-                    target: () => field('Judul'),
-                    title: 'Isi judul',
-                    description: 'Tuliskan ringkasan kendala atau permintaan Anda secara singkat dan jelas.',
                 },
                 {
                     target: () => field('Deskripsi'),

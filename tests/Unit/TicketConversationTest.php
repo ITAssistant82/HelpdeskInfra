@@ -107,6 +107,7 @@ function prepareTicketListChatTables(): void
         '2026_09_07_000003_create_ticket_types_table.php',
         '2026_09_08_000001_add_it_only_to_ticket_types_table.php',
         '2026_09_08_000002_add_color_to_ticket_types_table.php',
+        '2026_12_07_000002_add_it_only_to_ticket_categories_table.php',
     ] as $migration) {
         (require database_path('migrations/'.$migration))->up();
     }

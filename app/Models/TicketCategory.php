@@ -11,13 +11,14 @@ class TicketCategory extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'type', 'main_category', 'sub_category', 'description', 'is_active', 'assigned_team', 'needs_approval',
+        'type', 'main_category', 'sub_category', 'description', 'is_active', 'it_only', 'assigned_team', 'needs_approval',
     ];
 
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
+            'it_only' => 'boolean',
             'needs_approval' => 'boolean',
         ];
     }

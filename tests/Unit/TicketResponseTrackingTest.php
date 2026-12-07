@@ -46,6 +46,7 @@ beforeEach(function () {
         '2026_09_07_000003_create_ticket_types_table.php',
         '2026_09_08_000001_add_it_only_to_ticket_types_table.php',
         '2026_12_02_000001_add_ticket_response_tracking.php',
+        '2026_12_07_000002_add_it_only_to_ticket_categories_table.php',
     ] as $filename) {
         (require database_path('migrations/'.$filename))->up();
     }

@@ -35,21 +35,21 @@ roles: ["super_admin", "admin", "superuser", "administrator"]
 
 > **Perhatian:** Pada pembuatan akun, **Password** wajib diisi. Pada perubahan akun, gunakan **Password Baru** hanya bila kata sandi memang perlu diganti. Berikan role sesuai kebutuhan pekerjaan pengguna.
 
-## Siapkan tipe dan kategori tiket
+## Siapkan kategori tiket
 
 1. Buka **Ticketing → Kategori Tiket**.
-2. Untuk menambah tipe layanan, klik **Tambah Tipe Tiket**.
-3. Isi **Nama Tipe**, **Warna Badge**, **Deskripsi**, dan **Urutan** sesuai kebutuhan.
-4. Periksa **Aktif** serta **Khusus IT**, lalu klik **Simpan Tipe**.
-5. Klik **Tambah Kategori** untuk membuat kategori pada tipe yang sesuai.
-6. Tentukan **Tim Penanganan** agar tiket diarahkan kepada tim yang tepat.
-7. Aktifkan **Butuh Persetujuan?** bila kategori memerlukan persetujuan, lalu atur role dan **Urutan** pada daftar approver kategori tersebut.
+2. Klik **Tambah Kategori** untuk menambahkan kategori baru.
+3. Isi **Nama Kategori** yang mudah dikenali, misalnya **Email**, **Software**, **Hardware**, atau **Lainnya**.
+4. Isi **Deskripsi** untuk menjelaskan masalah atau pekerjaan yang termasuk dalam kategori tersebut.
+5. Tentukan **Tim Penanganan** agar tiket diarahkan kepada tim yang tepat.
+6. Periksa **Aktif**, **Khusus IT**, dan **Butuh Persetujuan?** sesuai aturan layanan yang berlaku. Aktifkan **Khusus IT** bila kategori hanya boleh dipilih tim IT.
+7. Simpan kategori, lalu periksa kembali nama dan pengaturannya pada daftar **Kategori Tiket**.
 
-![Kategori Tiket dengan Tambah Tipe Tiket dan Tambah Kategori](02-ticket-categories.png)
+**Hasil:** Kategori layanan tersedia sesuai nama, status aktif, tim, dan pengaturan persetujuannya.
 
-**Hasil:** Tipe serta kategori layanan tersedia sesuai pengaturan aktif, pembatasan IT, tim, dan persetujuannya.
+> **Tips:** Gunakan satu nama yang jelas untuk setiap kategori. Nonaktifkan **Aktif** bila kategori tidak lagi digunakan pada tiket baru; riwayat kategori pada tiket lama tetap dapat dibaca.
 
-> **Tips:** Tipe dengan **Khusus IT** tidak muncul untuk pengguna biasa. Tipe yang sudah digunakan sebaiknya dinonaktifkan melalui **Aktif** bila tidak lagi diperlukan; aplikasi mencegah penghapusan tipe yang masih dipakai.
+**Di mana mengatur kategori khusus IT?** Buka **Kategori Tiket**, lalu **Tambah Kategori** atau **Edit** kategori yang sudah ada. Aktifkan **Khusus IT** dan simpan. Kategori tersebut tidak muncul pada pilihan kategori pengguna biasa.
 
 ## Atur lapisan dan kewenangan tim
 

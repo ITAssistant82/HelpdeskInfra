@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\TicketResource\Pages;
 
 use App\Filament\Resources\TicketResource;
+use App\Support\Tickets\TicketCategorySelection;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Support\Facades\Storage;
@@ -15,6 +16,8 @@ class EditTicket extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        $data = TicketCategorySelection::apply($data, $this->getRecord());
+
         if (isset($data['new_attachments']) && is_array($data['new_attachments'])) {
             $this->uploadedFiles = $data['new_attachments'];
         }
