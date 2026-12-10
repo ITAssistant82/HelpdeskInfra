@@ -88,7 +88,7 @@ roles: ["helpdesk_l1", "it_infra_l1", "it_infra_l2", "it_infra_l3", "network_tea
 1. Setelah pekerjaan pada tiket **In Progress** selesai, pilih **Solve**.
 2. Isi **Resolution Note** dengan penyebab, tindakan, dan hasil pemeriksaan, lalu klik **Solve**.
 3. Untuk menutup tiket berstatus **Solved**, pilih **Close**.
-4. Isi **Closure Note** bila diperlukan, lalu klik **Close**.
+4. Pilih **Kategori Pekerjaan** sesuai pekerjaan yang telah dilakukan, lalu klik **Close**. Pilihan kategori wajib diisi sebelum tiket ditutup.
 5. Jika masalah pada tiket **Solved** atau **Closed** perlu dikerjakan kembali, pilih **Reopen**, lalu konfirmasi **Yes, Reopen**.
 6. Kirim perkembangan yang perlu diketahui pemohon melalui **Chat**.
 
@@ -96,10 +96,12 @@ roles: ["helpdesk_l1", "it_infra_l1", "it_infra_l2", "it_infra_l3", "network_tea
 
 > **Tips:** Catatan solusi sebaiknya cukup jelas agar staf lain dapat memahami hasil pekerjaan tanpa mengulang diagnosis.
 
+**Kategori apa yang dipilih saat Close?** Pilih salah satu dari delapan kelompok pekerjaan: **Helpdesk & User Support**, **Email / Account Management**, **Troubleshoot / Migrasi Sistem**, **Server & Infrastruktur**, **SOC / Keamanan Informasi**, **Printer**, **Network & Eskalasi**, atau **Koordinasi, Project & Reporting**. Kategori pekerjaan ini terpisah dari kategori awal tiket.
+
 ## Gunakan ekspor dan impor dengan cermat
 
 1. Pada daftar **Tickets**, klik **Export Tiket** untuk memperoleh file data tiket sesuai akses Anda.
-2. Periksa nomor tiket dan kolom yang akan diperbarui pada file tersebut.
+2. Periksa nomor tiket dan kolom yang akan diperbarui pada file tersebut. Kolom **Kategori** menampilkan hasil pilihan saat **Close**; jika belum diisi, kategori awal tiket yang ditampilkan. File ekspor tidak memuat kolom **Judul**, **Subkategori**, dan **Catatan Penutupan**.
 3. Klik **Import Tiket** bila Anda memang perlu memperbarui data melalui file.
 4. Unggah file melalui **File Excel**, lalu jalankan tindakan impor pada dialog.
 5. Baca pemberitahuan hasil impor dan periksa kembali tiket yang terdampak.
@@ -107,3 +109,7 @@ roles: ["helpdesk_l1", "it_infra_l1", "it_infra_l2", "it_infra_l3", "network_tea
 **Hasil:** Data diekspor, atau baris file diterapkan melalui proses impor.
 
 > **Perhatian:** Gunakan file hasil **Export Tiket** sebagai acuan. Nomor tiket yang ditemukan akan diperbarui; baris tanpa nomor atau dengan nomor yang tidak ditemukan akan dibuat sebagai tiket baru. Periksa file sebelum mengimpor untuk mencegah duplikasi.
+
+**Perlu memperbarui tiket lama?** Pertahankan **Nomor Tiket** agar pilihan kategori pada hasil penutupan tidak mengubah kategori penanganan awal. Judul dan catatan penutupan yang sudah tersimpan tetap digunakan bila kolom tersebut tidak ada pada file. Untuk tiket baru, gunakan kategori yang dapat dikenali secara unik; bila kategori awal tidak dapat ditentukan dari format ringkas, gunakan format lama yang masih memuat **Kategori Utama** dan rincian yang diperlukan.
+
+**Menutup tiket melalui impor?** Isi **Kategori** dengan salah satu dari delapan kategori pekerjaan sebelum mengubah status menjadi **Closed**. File lama dengan kolom **Kategori Pekerjaan** juga didukung. Tiket lama yang sudah ditutup tetap mempertahankan riwayat penutupannya.

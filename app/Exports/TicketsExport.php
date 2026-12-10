@@ -20,10 +20,8 @@ class TicketsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapp
         return [
             $ticket->ticket_number,
             $ticket->type,
-            $ticket->title,
             $ticket->description,
-            $ticket->category?->main_category,
-            $ticket->category?->sub_category,
+            filled($ticket->work_category) ? $ticket->work_category : $ticket->category?->main_category,
             $ticket->requester?->name,
             $ticket->requester?->email,
             $ticket->requester_unit,
@@ -41,7 +39,6 @@ class TicketsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapp
             $ticket->solved_at?->format('Y-m-d H:i:s'),
             $ticket->closed_at?->format('Y-m-d H:i:s'),
             $ticket->resolution_note,
-            $ticket->closure_note,
         ];
     }
 
@@ -50,10 +47,8 @@ class TicketsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapp
         return [
             'Nomor Tiket',
             'Tipe',
-            'Judul',
             'Deskripsi',
-            'Kategori Utama',
-            'Subkategori',
+            'Kategori',
             'Pemohon',
             'Email Pemohon',
             'Unit / Departemen',
@@ -71,7 +66,6 @@ class TicketsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapp
             'Diselesaikan Pada',
             'Ditutup Pada',
             'Catatan Solusi',
-            'Catatan Penutupan',
         ];
     }
 }

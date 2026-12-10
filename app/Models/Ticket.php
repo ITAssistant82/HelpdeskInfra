@@ -6,6 +6,7 @@ use App\Notifications\InfrastructureTicketEmail;
 use App\Notifications\TicketNotification;
 use App\Services\TicketFollowUpHistory;
 use App\Support\Tickets\TicketCategorySelection;
+use App\Support\Tickets\TicketClosure;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 
@@ -29,7 +32,7 @@ class Ticket extends Model
         'status',
         'assigned_to', 'assigned_group',
         'first_response_at', 'sla_deadline', 'sla_achieved',
-        'solved_at', 'closed_at', 'closure_note', 'resolution_note',
+        'solved_at', 'closed_at', 'closure_note', 'resolution_note', 'work_category',
         'needs_approval', 'current_approver_sequence',
         'approved_by', 'approved_at',
         'justification', 'due_date', 'cost_center', 'vendor_name',
@@ -370,6 +373,19 @@ class Ticket extends Model
     protected static function booted(): void
     {
         static::saving(function (Ticket $ticket) {
+            $requiresWorkCategory = $ticket->status === 'Closed'
+                && (! $ticket->exists || $ticket->isDirty(['status', 'work_category']));
+
+            if ($requiresWorkCategory || $ticket->work_category !== null) {
+                Validator::make(['work_category' => $ticket->work_category], [
+                    'work_category' => ['required', 'string', Rule::in(array_keys(TicketClosure::options()))],
+                ], [
+                    'work_category.required' => 'Kategori pekerjaan wajib dipilih sebelum menutup tiket.',
+                    'work_category.string' => 'Pilih kategori pekerjaan yang tersedia.',
+                    'work_category.in' => 'Pilih kategori pekerjaan yang tersedia.',
+                ])->validate();
+            }
+
             if (! $ticket->exists || $ticket->isDirty(['type', 'category_id'])) {
                 $category = $ticket->category_id ? TicketCategory::withTrashed()->find($ticket->category_id) : null;
 

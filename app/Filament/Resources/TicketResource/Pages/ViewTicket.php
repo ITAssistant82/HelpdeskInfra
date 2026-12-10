@@ -6,6 +6,7 @@ use App\Filament\Resources\TicketResource;
 use App\Models\TicketLayer;
 use App\Models\User;
 use App\Notifications\TicketNotification;
+use App\Support\Tickets\TicketClosure;
 use Filament\Actions;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -36,7 +37,7 @@ class ViewTicket extends ViewRecord
             });
             $actions[] = Actions\Action::make('start')->label('Start')->icon('heroicon-o-play')->color('warning')->visible(fn () => $record->status === 'Assigned')->action(fn () => static::handleStart($record));
             $actions[] = Actions\Action::make('solve')->label('Solve')->icon('heroicon-o-check-circle')->color('success')->visible(fn () => $record->status === 'In Progress')->form(fn () => [Textarea::make('resolution_note')->label('Resolution Note')->required()])->action(fn (array $data) => static::handleSolve($record, $data['resolution_note'] ?? null));
-            $actions[] = Actions\Action::make('close')->label('Close')->icon('heroicon-o-x-circle')->color('gray')->visible(fn () => $record->status === 'Solved')->form(fn () => [Textarea::make('closure_note')->label('Closure Note')])->action(fn (array $data) => static::handleClose($record, $data['closure_note'] ?? null));
+            $actions[] = Actions\Action::make('close')->label('Close')->icon('heroicon-o-x-circle')->color('gray')->visible(fn () => $record->status === 'Solved')->form(fn () => [TicketResource::workCategoryField()->required()->default($record->work_category)])->action(fn (array $data) => static::handleClose($record, $data['work_category'] ?? null));
             $actions[] = Actions\Action::make('reopen')->label('Reopen')->icon('heroicon-o-arrow-uturn-left')->color('danger')->visible(fn () => in_array($record->status, ['Solved', 'Closed']))->requiresConfirmation()->action(fn () => static::handleReopen($record));
             $actions[] = Actions\Action::make('escalate_layer')->label('Eskalasi')->icon('heroicon-o-arrow-up-circle')->color('danger')->visible(fn () => $isStaff)->form(fn () => [Select::make('target_layer')->label('Tujuan Layer')->options(TicketResource::getEscalatableLayers($record)->pluck('name', 'id'))->required()])->action(function (array $data) use ($record) {
                 $layer = TicketLayer::query()->find($data['target_layer']);
@@ -88,9 +89,9 @@ class ViewTicket extends ViewRecord
         Notification::make()->success()->title('Ticket solved')->send();
     }
 
-    protected static function handleClose($record, ?string $closureNote): void
+    protected static function handleClose($record, mixed $workCategory): void
     {
-        $record->update(['status' => 'Closed', 'closed_at' => now(), 'closure_note' => $closureNote]);
+        TicketClosure::close($record, $workCategory);
         Notification::make()->success()->title('Ticket closed')->send();
     }
 

@@ -42,6 +42,7 @@ beforeEach(function () {
         '2026_06_30_000001_create_ticket_helpers_table.php',
         '2026_08_04_000001_create_ticket_escalation_exclusions_table.php',
         '2026_12_02_000001_add_ticket_response_tracking.php',
+        '2026_12_07_000003_add_work_category_to_tickets_table.php',
     ] as $migration) {
         (require database_path('migrations/'.$migration))->up();
     }

@@ -79,6 +79,7 @@ class TicketObserver
             'sla_achieved'    => 'SLA',
             'resolution_note' => 'Catatan resolusi',
             'closure_note'    => 'Catatan penutupan',
+            'work_category'   => 'Kategori pekerjaan',
             'first_response_at' => 'Respon pertama',
             'approved_by'     => 'Disetujui oleh',
             'approved_at'     => 'Waktu approval',

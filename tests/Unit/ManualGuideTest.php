@@ -93,6 +93,74 @@ it('does not reveal an inaccessible guide through its slug', function () {
         ->and($this->manualGuides->findFor(manualGuideUser(['admin']), 'missing'))->toBeNull();
 });
 
+it('loads legacy Windows encoded guide metadata and content without breaking guide tabs or role restrictions', function () {
+    $source = "---\ntitle: Panduan \u{201C}Caf\u{00E9}\u{201D}\ndescription: Biaya \u{20AC}10\nroles: [it_infra_l2]\norder: 6\n---\n\n## Persetujuan \u{2013} tim IT\n\nPilih **\u{201C}Setuju\u{201D}** untuk caf\u{00E9}.\n";
+    $encoded = mb_convert_encoding($source, 'Windows-1252', 'UTF-8');
+    File::put($this->manualGuideDirectory.'/legacy-guide.md', $encoded);
+
+    expect(mb_check_encoding($encoded, 'UTF-8'))->toBeFalse();
+
+    $guides = $this->manualGuides->allFor(manualGuideUser(['it_infra_l2']));
+    $guide = $guides[array_key_last($guides)];
+
+    expect(array_column($guides, 'slug'))->toBe(['shared', 'it-team', 'legacy-guide'])
+        ->and($guide['title'])->toBe('Panduan “Café”')
+        ->and($guide['description'])->toBe('Biaya €10')
+        ->and($guide['sections'][0]['title'])->toBe('Persetujuan – tim IT')
+        ->and($guide['sections'][0]['html'])->toContain('<strong>“Setuju”</strong>', 'café')
+        ->and($this->manualGuides->findFor(manualGuideUser(), 'legacy-guide'))->toBeNull()
+        ->and(array_column($this->manualGuides->allFor(manualGuideUser()), 'slug'))->toBe(['shared', 'requester']);
+});
+
+it('opens the Manual Guide page when another visible guide uses legacy encoding', function () {
+    ($this->writeManualGuide)('dasar-penggunaan', ['all'], 0);
+    $source = "---\ntitle: Panduan Café\nroles: [it_infra_l2]\norder: 6\n---\n\n## Persetujuan\n\nPilih **“Setuju”**.\n";
+    File::put($this->manualGuideDirectory.'/legacy-guide.md', mb_convert_encoding($source, 'Windows-1252', 'UTF-8'));
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $this->actingAs(manualGuideUser(['it_infra_l2']));
+
+    Livewire::test(ManualGuide::class)
+        ->assertSee('dasar-penggunaan')
+        ->assertSee('Panduan Café')
+        ->set('guide', 'legacy-guide')
+        ->assertSeeHtml('<strong>“Setuju”</strong>');
+});
+
+it('preserves UTF-8 multilingual text and emoji with or without a byte order mark', function (string $bom) {
+    $source = "---\ntitle: Panduan 日本語 café 🚀\ndescription: العربية ภาษาไทย\nroles: [all]\norder: 6\n---\n\n## Mulai 日本語 🚀\n\nBuka **café العربية ภาษาไทย 🚀**.\n";
+    File::put($this->manualGuideDirectory.'/unicode-guide.md', $bom.$source);
+
+    $guide = $this->manualGuides->findFor(manualGuideUser(), 'unicode-guide');
+
+    expect($guide['title'])->toBe('Panduan 日本語 café 🚀')
+        ->and($guide['description'])->toBe('العربية ภาษาไทย')
+        ->and($guide['sections'][0]['title'])->toBe('Mulai 日本語 🚀')
+        ->and($guide['sections'][0]['html'])->toContain('<strong>café العربية ภาษาไทย 🚀</strong>');
+})->with([
+    'UTF-8' => [''],
+    'UTF-8 with BOM' => ["\xEF\xBB\xBF"],
+]);
+
+it('reads Unicode guides saved with a UTF-16 or UTF-32 byte order mark', function (string $encoding, string $bom) {
+    $source = "---\r\ntitle: Panduan 日本語 🚀\r\ndescription: Café untuk tim IT\r\nroles: [it_infra_l2]\r\norder: 6\r\n---\r\n\r\n## Mulai 日本語\r\n\r\nPilih **Setuju 🚀**.\r\n";
+    File::put($this->manualGuideDirectory.'/unicode-guide.md', $bom.mb_convert_encoding($source, $encoding, 'UTF-8'));
+
+    $guides = $this->manualGuides->allFor(manualGuideUser(['it_infra_l2']));
+    $guide = $guides[array_key_last($guides)];
+
+    expect(array_column($guides, 'slug'))->toBe(['shared', 'it-team', 'unicode-guide'])
+        ->and($guide['title'])->toBe('Panduan 日本語 🚀')
+        ->and($guide['description'])->toBe('Café untuk tim IT')
+        ->and($guide['sections'][0]['title'])->toBe('Mulai 日本語')
+        ->and($guide['sections'][0]['html'])->toContain('<strong>Setuju 🚀</strong>')
+        ->and($this->manualGuides->findFor(manualGuideUser(), 'unicode-guide'))->toBeNull();
+})->with([
+    'UTF-16 little endian' => ['UTF-16LE', "\xFF\xFE"],
+    'UTF-16 big endian' => ['UTF-16BE', "\xFE\xFF"],
+    'UTF-32 little endian' => ['UTF-32LE', "\xFF\xFE\x00\x00"],
+    'UTF-32 big endian' => ['UTF-32BE', "\x00\x00\xFE\xFF"],
+]);
+
 it('renders readable sections without executable HTML or unsafe Markdown links', function () {
     ($this->writeManualGuide)('safe-content', ['all'], 6, <<<'MARKDOWN'
 An introduction for the reader.
