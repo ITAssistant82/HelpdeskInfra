@@ -9,6 +9,7 @@ use App\Models\TicketType;
 use App\Models\User;
 use App\Support\Tickets\TicketClosure;
 use App\Support\Tickets\TicketTitle;
+use App\Support\Tickets\TicketUrgency;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -127,7 +128,7 @@ class TicketsImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             'requester_id' => $requester->id,
             'requester_unit' => $this->nullableString($row->get('unit_departemen')),
             'impact' => $this->nullableString($row->get('dampak')) ?: 'Medium',
-            'urgency' => $this->nullableString($row->get('urgensi')),
+            'urgency' => TicketUrgency::fromLabel($this->nullableString($row->get('urgensi')), $ticket?->urgency),
             'status' => $status,
             'assigned_to' => $assignee?->id,
             'assigned_group' => $assignedGroup,

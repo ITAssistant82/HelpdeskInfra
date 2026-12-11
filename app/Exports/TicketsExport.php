@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Ticket;
+use App\Support\Tickets\TicketUrgency;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -27,9 +28,9 @@ class TicketsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapp
             $ticket->requester_unit,
             $ticket->location,
             $ticket->impact,
-            $ticket->urgency,
+            TicketUrgency::label($ticket->urgency),
             $ticket->resolution_note,
-            $ticket->priority,
+            TicketUrgency::label($ticket->priority),
             $ticket->assignee?->name,
             $ticket->assigned_group,
             $ticket->created_at?->format('Y-m-d H:i:s'),

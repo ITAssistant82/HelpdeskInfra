@@ -203,7 +203,7 @@ it('exports exactly 20 aligned columns with solution notes immediately after urg
     ]);
     $expected = [
         'EXPORT-0001', 'Incident', 'DESCRIPTION_SENTINEL', 'Printer', 'Requester Export', 'requester-export@example.test',
-        'UNIT_SENTINEL', 'BSD', 'High', 'Medium', 'SOLUTION_SENTINEL', 'High', 'Technician Export', 'helpdesk_l1',
+        'UNIT_SENTINEL', 'BSD', 'High', 'Moderate', 'SOLUTION_SENTINEL', 'Major', 'Technician Export', 'helpdesk_l1',
         '2026-12-01 08:01:02', '2026-12-01 08:11:12', '2026-12-02 17:00:00', 'Ya',
         '2026-12-01 10:20:30', '2026-12-01 11:22:33',
     ];
@@ -328,9 +328,10 @@ it('imports a new unified classified row only when its operational category reso
     }
 })->with(['unique flat category' => [true], 'no operational match' => [false]]);
 
-it('imports a new 20-column row without a status as New with its solution note in the correct column', function () {
+it('imports a new 20-column row without a status as New with the selected urgency and solution note', function (string $label, string $urgency) {
     $path = $this->ticketExportDirectory.'/new-without-status.xlsx';
     writeTicketImportWorkbook($path, ticketExportHeadings(), [ticketExportRow([
+        'Urgensi' => $label,
         'Catatan Solusi' => 'Imported solution after urgency.',
     ])]);
     $import = new TicketsImport;
@@ -341,9 +342,38 @@ it('imports a new 20-column row without a status as New with its solution note i
 
     expect($import->created)->toBe(1)
         ->and($ticket->status)->toBe('New')
+        ->and($ticket->urgency)->toBe($urgency)
+        ->and($ticket->priority)->toBe(Ticket::calculatePriority('Medium', $urgency))
         ->and($ticket->resolution_note)->toBe('Imported solution after urgency.')
         ->and($ticket->category_id)->toBe(3);
-});
+})->with([
+    'Minor' => ['Minor', 'Low'],
+    'Moderate' => ['Moderate', 'Medium'],
+    'Major' => ['Major', 'High'],
+]);
+
+it('exports urgency and priority labels while preserving stored values when importing the actual workbook', function (string $urgency, string $label, string $priorityLabel) {
+    $priority = Ticket::calculatePriority('Medium', $urgency);
+    $ticket = makeTicketExportFixture(['urgency' => $urgency, 'priority' => $priority, 'status' => 'In Progress']);
+    $path = $this->ticketExportDirectory.'/urgency-roundtrip.xlsx';
+    file_put_contents($path, Excel::raw(new TicketsExport, ExcelFormat::XLSX));
+    $workbook = IOFactory::load($path);
+
+    expect($workbook->getActiveSheet()->getCell('J2')->getValue())->toBe($label)
+        ->and($workbook->getActiveSheet()->getCell('L2')->getValue())->toBe($priorityLabel);
+    $workbook->disconnectWorksheets();
+
+    Excel::import(new TicketsImport, $path, null, ExcelFormat::XLSX);
+
+    expect($ticket->fresh()->urgency)->toBe($urgency)
+        ->and($ticket->fresh()->priority)->toBe($priority)
+        ->and($ticket->fresh()->status)->toBe('In Progress');
+})->with([
+    'Minor' => ['Low', 'Minor', 'Minor'],
+    'Moderate' => ['Medium', 'Moderate', 'Moderate'],
+    'Major' => ['High', 'Major', 'Moderate'],
+    'legacy Critical' => ['Critical', 'Major', 'Major'],
+]);
 
 it('imports a new uniquely classified legacy 22-column row and generates its missing title from the description', function () {
     $path = $this->ticketExportDirectory.'/new-format.xlsx';

@@ -45,7 +45,7 @@ class TicketingGuideSeeder extends Seeder
 <li><strong>Deskripsi</strong>: Jelaskan detail masalah atau permintaan Anda</li>
 <li><strong>Lokasi</strong>: Pilih lokasi (BSD / Cilandak / Remote / Cloud)</li>
 <li><strong>Unit</strong>: Masukkan unit atau departemen Anda</li>
-<li><strong>Urgensi</strong>: Tentukan tingkat urgensi (Low / Medium / High / Critical)</li>
+<li><strong>Urgensi</strong>: Tentukan tingkat urgensi (Minor / Moderate / Major)</li>
 </ul>
 </li>
 <li>Klik <strong>"Simpan"</strong> untuk membuat tiket</li>

@@ -406,3 +406,124 @@ it('lists and filters by category without a separate type column or filter', fun
         ->assertCanSeeTableRecords([$request])
         ->assertCanNotSeeTableRecords([$incident]);
 });
+
+it('offers only the three urgency labels and saves staff selections with their original priority meaning', function (string $urgency, string $priority) {
+    $page = Livewire::actingAs(User::findOrFail(2))->test(CreateTicket::class)
+        ->assertFormFieldIsVisible('urgency');
+    $field = $page->instance()->form->getFlatFields(withHidden: false)['urgency'];
+
+    expect($field->getOptions())->toBe([
+        'Low' => 'Minor',
+        'Medium' => 'Moderate',
+        'High' => 'Major',
+    ]);
+
+    $page->fillForm(categorySelectionCreateData(['urgency' => $urgency]))
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $ticket = Ticket::query()->sole();
+
+    expect($ticket->urgency)->toBe($urgency)
+        ->and($ticket->impact)->toBe('Medium')
+        ->and($ticket->priority)->toBe($priority);
+})->with([
+    'Minor' => ['Low', 'Low'],
+    'Moderate' => ['Medium', 'Medium'],
+    'Major' => ['High', 'Medium'],
+]);
+
+it('displays legacy Critical urgency as Major while preserving it during unrelated edits', function () {
+    $ticket = makeCategorySelectionTicket(['urgency' => 'Critical', 'priority' => 'High', 'assigned_to' => 2]);
+
+    Livewire::actingAs(User::findOrFail(2))->test(EditTicket::class, ['record' => $ticket->getKey()])
+        ->assertFormSet(['urgency' => 'High'])
+        ->fillForm(['description' => 'Additional context without changing the urgency.'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($ticket->fresh()->urgency)->toBe('Critical')
+        ->and($ticket->fresh()->priority)->toBe('High')
+        ->and($ticket->fresh()->description)->toBe('Additional context without changing the urgency.');
+});
+
+it('saves an explicit lower urgency choice on a legacy Critical ticket', function (string $urgency, string $priority) {
+    $ticket = makeCategorySelectionTicket(['urgency' => 'Critical', 'priority' => 'High', 'assigned_to' => 2]);
+
+    Livewire::actingAs(User::findOrFail(2))->test(EditTicket::class, ['record' => $ticket->getKey()])
+        ->assertFormSet(['urgency' => 'High'])
+        ->fillForm(['urgency' => $urgency])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($ticket->fresh()->urgency)->toBe($urgency)
+        ->and($ticket->fresh()->priority)->toBe($priority);
+})->with([
+    'Minor' => ['Low', 'Low'],
+    'Moderate' => ['Medium', 'Medium'],
+]);
+
+it('rejects forged urgency choices before creating a staff ticket', function (string $urgency) {
+    Livewire::actingAs(User::findOrFail(2))->test(CreateTicket::class)
+        ->fillForm(categorySelectionCreateData(['urgency' => $urgency]))
+        ->call('create')
+        ->assertHasFormErrors(['urgency']);
+
+    expect(Ticket::query()->count())->toBe(0);
+})->with([
+    'removed Critical choice' => ['Critical'],
+    'unknown choice' => ['Urgent'],
+]);
+
+it('displays priority labels while retaining the calculated priority and badge color', function (string $impact, string $urgency, string $priority, string $label, string $color) {
+    $ticket = makeCategorySelectionTicket([
+        'impact' => $impact,
+        'urgency' => $urgency,
+        'priority' => $priority,
+        'assigned_to' => 2,
+    ]);
+
+    $page = Livewire::actingAs(User::findOrFail(2))->test(ListTickets::class)
+        ->assertCanSeeTableRecords([$ticket])
+        ->assertTableColumnStateSet('priority', $priority, $ticket)
+        ->assertTableColumnFormattedStateSet('priority', $label, $ticket);
+
+    $column = $page->instance()->getTable()->getColumn('priority');
+
+    expect($column->getColor($priority))->toBe($color)
+        ->and($ticket->fresh()->priority)->toBe($priority);
+})->with([
+    'Minor priority' => ['Medium', 'Low', 'Low', 'Minor', 'gray'],
+    'Moderate priority' => ['Medium', 'Medium', 'Medium', 'Moderate', 'info'],
+    'Major priority' => ['High', 'Medium', 'High', 'Major', 'warning'],
+    'legacy Critical priority' => ['Critical', 'High', 'Critical', 'Major', 'danger'],
+]);
+
+it('filters the three priority labels with Major including both High and legacy Critical tickets', function () {
+    $minor = makeCategorySelectionTicket(['urgency' => 'Low', 'priority' => 'Low', 'assigned_to' => 2]);
+    $moderate = makeCategorySelectionTicket(['urgency' => 'Medium', 'priority' => 'Medium', 'assigned_to' => 2]);
+    $major = makeCategorySelectionTicket(['impact' => 'High', 'urgency' => 'Medium', 'priority' => 'High', 'assigned_to' => 2]);
+    $critical = makeCategorySelectionTicket(['impact' => 'Critical', 'urgency' => 'High', 'priority' => 'Critical', 'assigned_to' => 2]);
+
+    $page = Livewire::actingAs(User::findOrFail(2))->test(ListTickets::class)
+        ->assertTableFilterExists('priority')
+        ->assertCanSeeTableRecords([$minor, $moderate, $major, $critical]);
+
+    expect($page->instance()->getTable()->getFilter('priority')->getOptions())->toBe([
+        'Low' => 'Minor',
+        'Medium' => 'Moderate',
+        'High' => 'Major',
+    ]);
+
+    $page->filterTable('priority', 'High')
+        ->assertCanSeeTableRecords([$major, $critical])
+        ->assertCanNotSeeTableRecords([$minor, $moderate]);
+
+    $page->filterTable('priority', 'Medium')
+        ->assertCanSeeTableRecords([$moderate])
+        ->assertCanNotSeeTableRecords([$minor, $major, $critical]);
+
+    $page->filterTable('priority', 'Low')
+        ->assertCanSeeTableRecords([$minor])
+        ->assertCanNotSeeTableRecords([$moderate, $major, $critical]);
+});

@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Ticket;
 use App\Models\TicketLayer;
+use App\Support\Tickets\TicketUrgency;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -39,7 +40,7 @@ class InfrastructureTicketEmail extends Notification implements ShouldQueue
                 ->line("Tiket {$ticket->ticket_number} telah dinaikkan dari {$previousLayerName} ke {$currentLayerName}.")
                 ->line("Judul: {$ticket->title}")
                 ->line('Requester: '.($ticket->requester?->name ?? '-'))
-                ->line('Prioritas: '.($ticket->priority ?? '-'))
+                ->line('Prioritas: '.(TicketUrgency::label($ticket->priority) ?? '-'))
                 ->action('Buka Tiket', $ticketUrl)
                 ->line('Mohon segera ditindaklanjuti sesuai layer tujuan.');
         }
@@ -52,7 +53,7 @@ class InfrastructureTicketEmail extends Notification implements ShouldQueue
             ->line('Requester: '.($ticket->requester?->name ?? '-'))
             ->line('Kategori: '.($ticket->category?->sub_category ?? '-'))
             ->line('Lokasi: '.($ticket->location ?? '-'))
-            ->line('Prioritas: '.($ticket->priority ?? '-'))
+            ->line('Prioritas: '.(TicketUrgency::label($ticket->priority) ?? '-'))
             ->action('Buka Tiket', $ticketUrl)
             ->line('Silakan buka InfraDesk untuk melihat detail dan menindaklanjuti tiket.');
     }

@@ -8,6 +8,7 @@ use App\Models\TicketLayer;
 use App\Models\TicketCategory;
 use App\Models\User;
 use App\Services\TicketResponseTracker;
+use App\Support\Tickets\TicketUrgency;
 use Illuminate\Support\Facades\Auth;
 
 class TicketObserver
@@ -100,6 +101,7 @@ class TicketObserver
         if ($value === null || $value === '') return '<span class="text-gray-400 italic">-</span>';
 
         return match ($field) {
+            'priority', 'urgency' => e(TicketUrgency::label((string) $value)),
             'assigned_to' => e(User::find($value)?->name ?? "(#{$value})"),
             'assigned_group' => e(TicketLayer::where('role_name', $value)->value('name') ?? ucfirst(str_replace('_', ' ', $value))),
             'current_layer' => 'L' . e((string) $value),
