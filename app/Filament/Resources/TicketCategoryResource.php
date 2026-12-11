@@ -98,6 +98,8 @@ class TicketCategoryResource extends Resource
 
     public static function table(Table $table): Table
     {
+        $table->defaultSort(fn (Builder $query): Builder => TicketCategorySelection::orderForDisplay($query));
+
         return $table->columns([Tables\Columns\TextColumn::make('category_name')
             ->label('Kategori')
             ->state(fn (TicketCategory $record): string => TicketCategorySelection::label($record))
@@ -108,16 +110,16 @@ class TicketCategoryResource extends Resource
             Tables\Columns\IconColumn::make('is_active')->label('Aktif')->boolean(),
             Tables\Columns\IconColumn::make('it_only')->label('Khusus IT')->boolean(),
             Tables\Columns\IconColumn::make('needs_approval')->label('Approval')->boolean()->trueIcon('heroicon-o-check-badge')->falseIcon('heroicon-o-x-mark'), Tables\Columns\TextColumn::make('assigned_team')->label('Tim')->formatStateUsing(fn ($state) => match ($state) {
-            'helpdesk_l1' => 'Helpdesk L1', 'it_infra_l1' => 'IT Infra L1', 'it_infra_l2' => 'IT Infra L2', 'network_team' => 'Network', 'm365_team' => 'M365', 'security_soc' => 'Security', default => $state ?? '-',
-        }), ])->filters([
-            Tables\Filters\SelectFilter::make('id')
-                ->label('Kategori')
-                ->options(fn (): array => TicketCategory::query()->orderBy('main_category')->orderBy('sub_category')->get()
-                    ->mapWithKeys(fn (TicketCategory $category): array => [$category->id => TicketCategorySelection::label($category)])->all())
-                ->searchable(),
-            Tables\Filters\TernaryFilter::make('is_active')->label('Status')->placeholder('Semua')->trueLabel('Aktif')->falseLabel('Nonaktif'),
-            Tables\Filters\TernaryFilter::make('it_only')->label('Khusus IT')->placeholder('Semua kategori')->trueLabel('Khusus IT')->falseLabel('Untuk pengguna umum'),
-        ])->actions([Actions\EditAction::make()])->bulkActions([Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()])]);
+                'helpdesk_l1' => 'Helpdesk L1', 'it_infra_l1' => 'IT Infra L1', 'it_infra_l2' => 'IT Infra L2', 'network_team' => 'Network', 'm365_team' => 'M365', 'security_soc' => 'Security', default => $state ?? '-',
+            }), ])->filters([
+                Tables\Filters\SelectFilter::make('id')
+                    ->label('Kategori')
+                    ->options(fn (): array => TicketCategorySelection::orderForDisplay(TicketCategory::query())->get()
+                        ->mapWithKeys(fn (TicketCategory $category): array => [$category->id => TicketCategorySelection::label($category)])->all())
+                    ->searchable(),
+                Tables\Filters\TernaryFilter::make('is_active')->label('Status')->placeholder('Semua')->trueLabel('Aktif')->falseLabel('Nonaktif'),
+                Tables\Filters\TernaryFilter::make('it_only')->label('Khusus IT')->placeholder('Semua kategori')->trueLabel('Khusus IT')->falseLabel('Untuk pengguna umum'),
+            ])->actions([Actions\EditAction::make()])->bulkActions([Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()])]);
     }
 
     public static function getRelations(): array

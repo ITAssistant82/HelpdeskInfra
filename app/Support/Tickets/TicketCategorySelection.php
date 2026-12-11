@@ -5,6 +5,7 @@ namespace App\Support\Tickets;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketType;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -12,26 +13,37 @@ class TicketCategorySelection
 {
     public static function options(?Ticket $record = null): array
     {
-        $options = TicketCategory::query()
-            ->where('is_active', true)
-            ->whereIn('type', TicketType::query()->select('name')->where('is_active', true))
-            ->when(! (auth()->user()?->isITStaff() ?? false), fn ($query) => $query->where('it_only', false))
-            ->orderBy('main_category')
-            ->orderBy('sub_category')
-            ->orderBy('id')
-            ->get()
+        $query = TicketCategory::withTrashed()
+            ->where(function (Builder $query) use ($record): void {
+                $query->where(fn (Builder $available): Builder => $available
+                    ->whereNull('deleted_at')
+                    ->where('is_active', true)
+                    ->whereIn('type', TicketType::query()->select('name')->where('is_active', true))
+                    ->when(! (auth()->user()?->isITStaff() ?? false), fn (Builder $available): Builder => $available->where('it_only', false)));
+
+                // Keep the current historical category in its normal display position.
+                if ($record?->category_id) {
+                    $query->orWhere('id', $record->category_id);
+                }
+            });
+
+        return static::orderForDisplay($query)->get()
             ->mapWithKeys(fn (TicketCategory $category): array => [$category->id => static::label($category)])
             ->all();
+    }
 
-        if ($record?->category_id && ! array_key_exists($record->category_id, $options)) {
-            $currentCategory = TicketCategory::withTrashed()->find($record->category_id);
-
-            if ($currentCategory !== null) {
-                $options[$currentCategory->id] = static::label($currentCategory);
-            }
-        }
-
-        return $options;
+    public static function orderForDisplay(Builder $query): Builder
+    {
+        return $query->orderByRaw('CASE
+                WHEN LOWER(TRIM(main_category)) LIKE ? THEN 0
+                WHEN LOWER(TRIM(main_category)) = ? THEN 1
+                WHEN LOWER(TRIM(main_category)) = ? THEN 2
+                WHEN LOWER(TRIM(main_category)) = ? THEN 4
+                ELSE 3
+            END', ['email%', 'hardware', 'software', 'lainnya'])
+            ->orderBy('main_category')
+            ->orderBy('sub_category')
+            ->orderBy('id');
     }
 
     public static function label(TicketCategory $category): string

@@ -28,8 +28,8 @@ class TicketsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapp
             $ticket->location,
             $ticket->impact,
             $ticket->urgency,
+            $ticket->resolution_note,
             $ticket->priority,
-            $ticket->status,
             $ticket->assignee?->name,
             $ticket->assigned_group,
             $ticket->created_at?->format('Y-m-d H:i:s'),
@@ -38,7 +38,6 @@ class TicketsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapp
             $ticket->sla_achieved ? 'Ya' : 'Tidak',
             $ticket->solved_at?->format('Y-m-d H:i:s'),
             $ticket->closed_at?->format('Y-m-d H:i:s'),
-            $ticket->resolution_note,
         ];
     }
 
@@ -55,8 +54,8 @@ class TicketsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapp
             'Lokasi',
             'Dampak',
             'Urgensi',
+            'Catatan Solusi',
             'Prioritas',
-            'Status',
             'Teknisi',
             'Grup Penugasan',
             'Dibuat Pada',
@@ -65,7 +64,6 @@ class TicketsExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapp
             'SLA Tercapai',
             'Diselesaikan Pada',
             'Ditutup Pada',
-            'Catatan Solusi',
         ];
     }
 }

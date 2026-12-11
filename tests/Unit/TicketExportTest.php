@@ -107,9 +107,9 @@ function ticketExportHeadings(): array
 {
     return [
         'Nomor Tiket', 'Tipe', 'Deskripsi', 'Kategori', 'Pemohon', 'Email Pemohon',
-        'Unit / Departemen', 'Lokasi', 'Dampak', 'Urgensi', 'Prioritas', 'Status',
+        'Unit / Departemen', 'Lokasi', 'Dampak', 'Urgensi', 'Catatan Solusi', 'Prioritas',
         'Teknisi', 'Grup Penugasan', 'Dibuat Pada', 'Respons Pertama', 'Deadline SLA',
-        'SLA Tercapai', 'Diselesaikan Pada', 'Ditutup Pada', 'Catatan Solusi',
+        'SLA Tercapai', 'Diselesaikan Pada', 'Ditutup Pada',
     ];
 }
 
@@ -140,7 +140,7 @@ function ticketExportRow(array $attributes = []): array
 {
     $row = ticketLegacyExportRow();
     $row['Kategori'] = $row['Kategori Utama'];
-    unset($row['Kategori Utama'], $row['Kategori Pekerjaan'], $row['Catatan Penutupan']);
+    unset($row['Kategori Utama'], $row['Kategori Pekerjaan'], $row['Catatan Penutupan'], $row['Status']);
 
     return array_replace($row, $attributes);
 }
@@ -180,7 +180,7 @@ function writeTicketImportWorkbook(string $path, array $headings, array $rows): 
     $spreadsheet->disconnectWorksheets();
 }
 
-it('exports exactly 21 aligned columns with one Kategori and no closure note title or subcategory', function () {
+it('exports exactly 20 aligned columns with solution notes immediately after urgency and no status', function () {
     DB::table('ticket_categories')->where('id', 1)->update(['sub_category' => 'OMITTED_SUBCATEGORY_SENTINEL']);
     $ticket = makeTicketExportFixture([
         'ticket_number' => 'EXPORT-0001',
@@ -203,9 +203,9 @@ it('exports exactly 21 aligned columns with one Kategori and no closure note tit
     ]);
     $expected = [
         'EXPORT-0001', 'Incident', 'DESCRIPTION_SENTINEL', 'Printer', 'Requester Export', 'requester-export@example.test',
-        'UNIT_SENTINEL', 'BSD', 'High', 'Medium', 'High', 'Closed', 'Technician Export', 'helpdesk_l1',
+        'UNIT_SENTINEL', 'BSD', 'High', 'Medium', 'SOLUTION_SENTINEL', 'High', 'Technician Export', 'helpdesk_l1',
         '2026-12-01 08:01:02', '2026-12-01 08:11:12', '2026-12-02 17:00:00', 'Ya',
-        '2026-12-01 10:20:30', '2026-12-01 11:22:33', 'SOLUTION_SENTINEL',
+        '2026-12-01 10:20:30', '2026-12-01 11:22:33',
     ];
     $export = new TicketsExport;
 
@@ -218,18 +218,18 @@ it('exports exactly 21 aligned columns with one Kategori and no closure note tit
     $sheet = $workbook->getActiveSheet();
     $rows = $sheet->toArray(null, false, false, false);
 
-    expect($sheet->getHighestColumn())->toBe('U')
+    expect($sheet->getHighestColumn())->toBe('T')
         ->and($sheet->getHighestRow())->toBe(2)
         ->and($rows[0])->toBe(ticketExportHeadings())
         ->and($rows[1])->toBe($expected)
-        ->and($rows[0])->not->toContain('Judul', 'Subkategori', 'Kategori Utama', 'Kategori Pekerjaan', 'Catatan Penutupan')
-        ->and($rows[1])->not->toContain('OMITTED_TITLE_SENTINEL', 'OMITTED_SUBCATEGORY_SENTINEL', 'CLOSURE_SENTINEL');
+        ->and($rows[0])->not->toContain('Status', 'Judul', 'Subkategori', 'Kategori Utama', 'Kategori Pekerjaan', 'Catatan Penutupan')
+        ->and($rows[1])->not->toContain('Closed', 'OMITTED_TITLE_SENTINEL', 'OMITTED_SUBCATEGORY_SENTINEL', 'CLOSURE_SENTINEL');
     $workbook->disconnectWorksheets();
 });
 
-it('roundtrips an actual 21-column XLSX preserving classifications detailed categories titles routing and absent closure notes', function () {
-    $first = makeTicketExportFixture(['title' => 'Saved title for the western VPN', 'category_id' => 1, 'status' => 'Closed', 'work_category' => 'Printer', 'closure_note' => 'Saved western closure note']);
-    $second = makeTicketExportFixture(['title' => 'Saved title for the eastern VPN', 'category_id' => 2, 'work_category' => 'Network & Eskalasi', 'closure_note' => 'Saved eastern closure note']);
+it('roundtrips an actual 20-column XLSX preserving absent statuses classifications titles routing and notes', function () {
+    $first = makeTicketExportFixture(['title' => 'Saved title for the western VPN', 'category_id' => 1, 'status' => 'Closed', 'work_category' => 'Printer', 'closure_note' => 'Saved western closure note', 'resolution_note' => 'Saved western solution']);
+    $second = makeTicketExportFixture(['title' => 'Saved title for the eastern VPN', 'category_id' => 2, 'status' => 'Pending Vendor', 'work_category' => 'Network & Eskalasi', 'closure_note' => 'Saved eastern closure note', 'resolution_note' => 'Saved eastern solution']);
     $path = $this->ticketExportDirectory.'/roundtrip.xlsx';
     file_put_contents($path, Excel::raw(new TicketsExport, ExcelFormat::XLSX));
     $import = new TicketsImport;
@@ -241,15 +241,19 @@ it('roundtrips an actual 21-column XLSX preserving classifications detailed cate
         ->and($import->updated)->toBe(2)
         ->and($first->fresh()->category_id)->toBe(1)
         ->and($first->fresh()->title)->toBe('Saved title for the western VPN')
+        ->and($first->fresh()->status)->toBe('Closed')
         ->and($first->fresh()->work_category)->toBe('Printer')
         ->and($first->fresh()->closure_note)->toBe('Saved western closure note')
+        ->and($first->fresh()->resolution_note)->toBe('Saved western solution')
         ->and($first->fresh()->assigned_group)->toBe('helpdesk_l1')
         ->and($first->fresh()->team_key)->toBe('helpdesk')
         ->and($first->fresh()->current_layer)->toBe(1)
         ->and($second->fresh()->category_id)->toBe(2)
         ->and($second->fresh()->title)->toBe('Saved title for the eastern VPN')
+        ->and($second->fresh()->status)->toBe('Pending Vendor')
         ->and($second->fresh()->work_category)->toBe('Network & Eskalasi')
         ->and($second->fresh()->closure_note)->toBe('Saved eastern closure note')
+        ->and($second->fresh()->resolution_note)->toBe('Saved eastern solution')
         ->and($second->fresh()->assigned_group)->toBe('helpdesk_l1')
         ->and($second->fresh()->team_key)->toBe('helpdesk')
         ->and($second->fresh()->current_layer)->toBe(1);
@@ -276,7 +280,8 @@ it('preserves a null work classification when the unchanged exported operational
 
     if ($close) {
         $workbook = IOFactory::load($path);
-        $workbook->getActiveSheet()->setCellValue('L2', 'Closed');
+        $workbook->getActiveSheet()->setCellValue('U1', 'Status');
+        $workbook->getActiveSheet()->setCellValue('U2', 'Closed');
         (new Xlsx($workbook))->save($path);
         $workbook->disconnectWorksheets();
     }
@@ -301,7 +306,7 @@ it('imports a new unified classified row only when its operational category reso
     }
 
     $path = $this->ticketExportDirectory.'/unified-new.xlsx';
-    writeTicketImportWorkbook($path, ticketExportHeadings(), [ticketExportRow(['Kategori' => 'Printer', 'Status' => 'Closed'])]);
+    writeTicketImportWorkbook($path, [...ticketExportHeadings(), 'Status'], [ticketExportRow(['Kategori' => 'Printer', 'Status' => 'Closed'])]);
     $errors = [];
 
     try {
@@ -322,6 +327,23 @@ it('imports a new unified classified row only when its operational category reso
             ->and(Ticket::query()->count())->toBe(0);
     }
 })->with(['unique flat category' => [true], 'no operational match' => [false]]);
+
+it('imports a new 20-column row without a status as New with its solution note in the correct column', function () {
+    $path = $this->ticketExportDirectory.'/new-without-status.xlsx';
+    writeTicketImportWorkbook($path, ticketExportHeadings(), [ticketExportRow([
+        'Catatan Solusi' => 'Imported solution after urgency.',
+    ])]);
+    $import = new TicketsImport;
+
+    Excel::import($import, $path, null, ExcelFormat::XLSX);
+
+    $ticket = Ticket::query()->sole();
+
+    expect($import->created)->toBe(1)
+        ->and($ticket->status)->toBe('New')
+        ->and($ticket->resolution_note)->toBe('Imported solution after urgency.')
+        ->and($ticket->category_id)->toBe(3);
+});
 
 it('imports a new uniquely classified legacy 22-column row and generates its missing title from the description', function () {
     $path = $this->ticketExportDirectory.'/new-format.xlsx';
@@ -461,7 +483,7 @@ it('rejects an explicitly blank work category for an existing classified Closed 
 
 it('rejects new Closed rows without a work category in either the current or legacy workbook formats', function (string $format) {
     $headings = match ($format) {
-        'current' => ticketExportHeadings(),
+        'current' => [...ticketExportHeadings(), 'Status'],
         'legacy 23' => ticketLegacyWorkExportHeadings(),
         'legacy 24' => ticketLegacyDetailedExportHeadings(),
         default => ticketLegacyExportHeadings(),

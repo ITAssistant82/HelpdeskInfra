@@ -52,7 +52,9 @@ class TicketsImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
         $subCategory = $unifiedCategory ? null : $this->nullableString($row->get('subkategori'));
         $isWorkCategory = $unifiedCategory && array_key_exists($mainCategory, TicketClosure::options());
         $currentCategory = $ticket?->category;
-        $status = $this->nullableString($row->get('status')) ?: 'New';
+        $status = $row->has('status')
+            ? ($this->nullableString($row->get('status')) ?: 'New')
+            : ($ticket?->status ?: 'New');
         $currentDisplayCategory = filled($ticket?->work_category)
             ? trim((string) $ticket->work_category)
             : trim((string) $currentCategory?->main_category);
